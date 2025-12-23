@@ -12,66 +12,106 @@ if (!global.DOMMatrix) {
 export async function parsePdfAction(formData: FormData): Promise<PDFDocument> {
     try {
         const file = formData.get('file') as File;
+        if (!file) throw new Error('No file provided');
 
-        if (!file) {
-            throw new Error('No file provided');
+        // Import pdfjs-dist dynamically
+        const pdfjsLib = await import('pdfjs-dist');
+
+        // Fix: Explicitly load the worker source for Node.js environment
+        // pdfjs-dist requires the worker file path even for "fake worker" (main thread) execution
+        const path = await import('path');
+
+        let workerSrc = '';
+
+        try {
+            // Robustly finding the worker file using Node's resolution algorithm
+            const { createRequire } = await import('module');
+            // @ts-ignore - import.meta is available in ESM contexts
+            const require = createRequire(import.meta.url);
+
+            const pdfjsDistPkg = require.resolve('pdfjs-dist/package.json');
+            const pdfjsDistDir = path.dirname(pdfjsDistPkg);
+            workerSrc = path.join(pdfjsDistDir, 'build', 'pdf.worker.mjs');
+        } catch (resolveError) {
+            console.warn('Could not resolve pdfjs-dist worker path, trying default...', resolveError);
+            // Fallback for environments where resolution might fail
+            workerSrc = 'pdfjs-dist/build/pdf.worker.mjs';
         }
 
-        // Import pdf-parse dynamically
-        const pdfParseModule = await import('pdf-parse');
-        // Handle both default export and named export patterns
-        // @ts-ignore - Handle various export types
-        const PDFParse = pdfParseModule.default?.PDFParse || pdfParseModule.default || pdfParseModule.PDFParse;
+        // Fix: Convert absolute path to file:// URL for Windows/Node ESM compatibility
+        // The error "Only URLs with a scheme in: file, data, and node are supported" occurs if we pass a drive letter path
+        if (workerSrc.match(/^[a-zA-Z]:/) || path.isAbsolute(workerSrc)) {
+            const { pathToFileURL } = await import('url');
+            workerSrc = pathToFileURL(workerSrc).href;
+        }
 
-        if (!PDFParse) {
-            console.error('Failed to import PDFParse class. Exports:', Object.keys(pdfParseModule));
-            throw new Error('Failed to load PDF parser library');
+        if (pdfjsLib.GlobalWorkerOptions) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
         }
 
         const arrayBuffer = await file.arrayBuffer();
         const uint8Array = new Uint8Array(arrayBuffer);
 
-        // Configure worker
-        const path = await import('path');
-        let workerPath = path.resolve('node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs').replace(/\\/g, '/');
-
-        // Ensure path logic works for different environments
-        if (!workerPath.startsWith('/') && !workerPath.match(/^[a-zA-Z]:/)) {
-            workerPath = '/' + workerPath;
-        }
-
-        const workerUrl = `file://${workerPath}`;
-
-        // @ts-ignore - setWorker is a static method
-        if (typeof PDFParse.setWorker === 'function') {
-            PDFParse.setWorker(workerUrl);
-        }
-
-        const parser = new PDFParse({
-            data: uint8Array
+        // Load document with options optimized for server-side text extraction
+        const loadingTask = pdfjsLib.getDocument({
+            data: uint8Array,
+            useSystemFonts: true, // Avoid font loading issues
+            disableFontFace: true, // Avoid canvas/font compilation
+            verbosity: 0 // Reduce logging
         });
 
-        const textResult = await parser.getText();
-        const infoResult = await parser.getInfo();
+        const pdf = await loadingTask.promise;
+        const numPages = pdf.numPages;
+        const pages: PDFPage[] = [];
 
-        // Convert and sanitize
-        const pages: PDFPage[] = (textResult.pages || []).map((page: any) => ({
-            pageNumber: Number(page.num) || 0,
-            text: String(page.text || ''),
-            width: 0,
-            height: 0
-        }));
+        // Iterate through all pages
+        for (let i = 1; i <= numPages; i++) {
+            try {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+
+                // Extract text from items
+                // @ts-ignore - items has str property in TextItem
+                const text = textContent.items
+                    .map((item: any) => item.str || '')
+                    .join(' ');
+
+                pages.push({
+                    pageNumber: i,
+                    text: text.replace(/\0/g, '').trim(), // Sanitize
+                    width: 0,
+                    height: 0
+                });
+
+                // Clean up page resources
+                page.cleanup();
+            } catch (pageError) {
+                console.warn(`Failed to parse page ${i}`, pageError);
+                // Continue with other pages even if one fails
+                pages.push({
+                    pageNumber: i,
+                    text: '[Error parsing page content]',
+                    width: 0,
+                    height: 0
+                });
+            }
+        }
+
+        // Clean up document
+        if (pdf.destroy) {
+            pdf.destroy();
+        }
 
         const doc: PDFDocument = {
-            numPages: Number(textResult.total || infoResult.total || pages.length),
-            pages: pages,
+            numPages,
+            pages,
             fileName: String(file.name || 'document.pdf')
         };
 
-        return JSON.parse(JSON.stringify(doc)); // Ensure strictly serializable
+        return JSON.parse(JSON.stringify(doc));
     } catch (error: any) {
-        console.error('SERVER ACTION ERROR:', error);
-        throw new Error(`Failed to parse PDF: ${error.message}`);
+        console.error('PDF PROCESSING ERROR:', error);
+        throw new Error(error.message || 'Failed to parse PDF');
     }
 }
 
