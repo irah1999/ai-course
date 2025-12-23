@@ -416,7 +416,7 @@ interface WebhookEvent {
 /**
  * Example webhook handler for Next.js API route
  */
-export async function handleRetellWebhook(event: WebhookEvent) {
+export async function handleRetellWebhookExample(event: WebhookEvent) {
     switch (event.event_type) {
         case 'call_started':
             console.log(`Call ${event.call_id} started`);
@@ -486,7 +486,6 @@ export {
     initiateCall,
     createWebCall,
     getCallDetails,
-    handleRetellWebhook,
     setupAgents,
     CUSTOMER_SUPPORT_PROMPT,
     SALES_AGENT_PROMPT,

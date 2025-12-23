@@ -5,7 +5,6 @@ import { PDFDocument, PDFPage } from '@/lib/types';
 
 // Polyfill DOMMatrix for pdfjs-dist in Node.js
 if (!global.DOMMatrix) {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const DM = require('dommatrix');
     global.DOMMatrix = DM.DOMMatrix || DM.default || DM;
 }

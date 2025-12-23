@@ -1,4 +1,4 @@
-import { PDFDocument, PDFPage } from './types';
+import { PDFDocument } from './types';
 
 
 // Client-side extraction removed in favor of Server Action (pdf-parser.ts)

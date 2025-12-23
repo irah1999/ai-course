@@ -10,7 +10,7 @@ const PDFViewer = dynamic(() => import('@/components/PDFViewer'), { ssr: false }
 import { parsePdfAction } from '@/app/actions/pdf-parser';
 import { RetellService } from '@/lib/retell-service';
 import { PDFDocument } from '@/lib/types';
-import { BookOpen, Settings, AlertTriangle, CloudCog } from 'lucide-react';
+import { BookOpen, Settings, AlertTriangle } from 'lucide-react';
 
 export default function Home() {
   // State
@@ -27,7 +27,7 @@ export default function Home() {
   const [isAgentTalking, setIsAgentTalking] = useState(false);
 
   // Configuration (In a real app, these might come from a DB or specific user inputs)
-  const [agentId, setAgentId] = useState<any>(process.env.NEXT_PUBLIC_RETELL_AGENT_ID);
+  const [agentId, setAgentId] = useState<string>(process.env.NEXT_PUBLIC_RETELL_AGENT_ID || '');
   const [showConfig, setShowConfig] = useState(false);
 
   // Service Ref
@@ -96,7 +96,7 @@ export default function Home() {
     try {
       await retellService.current.startCall();
       setIsSessionActive(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to start session:', err);
 
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -243,13 +243,13 @@ export default function Home() {
                         )}
                       </div>
                       <p className="text-lg text-text-primary leading-relaxed">
-                        "{transcript.text}"
+                        &quot;{transcript.text}&quot;
                       </p>
                     </div>
                   ) : (
                     <div className="h-full flex flex-col items-center justify-center text-center text-text-muted p-4">
                       <p className="mb-2">Start a session to talk with Prof. Alex</p>
-                      <p className="text-xs opacity-75">I'll explain the slides and answer your questions here.</p>
+                      <p className="text-xs opacity-75">I&apos;ll explain the slides and answer your questions here.</p>
                     </div>
                   )}
                 </div>

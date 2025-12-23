@@ -14,12 +14,12 @@ interface FunctionCallRequest {
     function_name: string;
     arguments: {
         page_number?: number;
-        [key: string]: any;
+        [key: string]: unknown;
     };
     call_context?: {
         current_page?: number;
         total_pages?: number;
-        [key: string]: any;
+        [key: string]: unknown;
     };
 }
 
