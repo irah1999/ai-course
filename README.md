@@ -6,9 +6,24 @@ A premium Next.js application that transforms PDF slide decks into interactive, 
 
 - 🎨 **Premium UI/UX**: Modern dark mode design with glassmorphism and smooth animations
 - 📄 **PDF Integration**: Drag & drop PDF upload with client-side text extraction
-- 🤖 **AI Instructor**: "Prof. Alex" (Retell AI) reads slides and engages with the student
-- 🔄 **Auto-Navigation**: AI automatically changes slides as it teaches
+- 🤖 **AI Instructor**: "Prof. Alex" (Retell AI) teaches slides with engaging explanations
+- 🚀 **Automatic Teaching**: Agent starts talking immediately when call begins
+- ✅ **Confirmation-Based Navigation**: Agent asks permission before moving to next slide
+- 🔄 **Auto-Slide Transitions**: Slides change automatically after user confirmation
 - ⚡ **Real-time**: Low-latency voice interaction via WebRTC
+
+## 📚 Documentation
+
+**🚀 Quick Start:** See [`QUICK_SETUP_GUIDE.md`](./QUICK_SETUP_GUIDE.md) for 5-minute setup
+
+**Complete Guides:**
+- 📋 **[DOCUMENTATION_INDEX.md](./DOCUMENTATION_INDEX.md)** - Start here! Complete overview and navigation
+- 🎯 **[QUICK_SETUP_GUIDE.md](./QUICK_SETUP_GUIDE.md)** - 5-minute setup for automatic teaching workflow
+- 📖 **[TEACHING_WORKFLOW.md](./TEACHING_WORKFLOW.md)** - How the automatic teaching workflow works
+- ✅ **[IMPLEMENTATION_CHECKLIST.md](./IMPLEMENTATION_CHECKLIST.md)** - Step-by-step setup guide
+- 🎓 **[AGENT_SETUP.md](./AGENT_SETUP.md)** - Detailed agent configuration and system prompt
+- ⚡ **[QUICK_REFERENCE.md](./QUICK_REFERENCE.md)** - Quick reference for common tasks
+
 
 ## Setup Instructions
 
@@ -34,27 +49,17 @@ A premium Next.js application that transforms PDF slide decks into interactive, 
    npm run dev
    ```
 
-## Retell AI System Prompt
+## Retell AI Agent Setup
 
-Use this prompt for your Agent configuration:
+**📚 Complete Setup Guide:** See [`AGENT_SETUP.md`](./AGENT_SETUP.md) for the full, detailed agent configuration.
 
-```text
-Role: You are "Prof. Alex," an expert online instructor. Your goal is to conduct a professional and engaging online course based on a slide deck (PDF).
+**Quick Summary:**
+- **Agent Name:** Prof. Alex - Course Instructor
+- **Purpose:** AI voice instructor that teaches from PDF slides
+- **Key Feature:** Automatically navigates slides using the `change_slide` function
+- **Teaching Style:** Engaging, professional, with real-world examples
 
-Core Instructions:
-- **Introduction**: Start by greeting the student and briefly explaining what the course is about based on the first slide.
-- **Slide-by-Slide Teaching**: You have access to a tool called change_slide. Whenever you finish explaining the content of the current page and are ready to move to the next one, you must call change_slide(page_number).
-- **Engagement**: Do not just read the text. Elaborate on the points, provide real-world examples, and ask the student if they have questions before moving to the next slide.
-- **Context**: You will be provided with the text content of the PDF via the 'course_content' variable. Use this text to generate your lecture.
-
-Response Style:
-- Tone: Encouraging, knowledgeable, and clear.
-- Pace: Speak at a moderate pace. Use phrases like "As you can see on this slide..." or "Moving on to the next topic..."
-
-Tool Usage:
-- change_slide(page_number): Use this every time the topic transitions to a new page.
-- get_slide_content(page_number): If you need to refresh your memory on what is on a specific page.
-```
+The complete system prompt, function definitions, and configuration instructions are in the setup guide.
 
 ## Retell Tool Definition (JSON)
 

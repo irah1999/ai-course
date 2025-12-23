@@ -10,7 +10,7 @@ const PDFViewer = dynamic(() => import('@/components/PDFViewer'), { ssr: false }
 import { parsePdfAction } from '@/app/actions/pdf-parser';
 import { RetellService } from '@/lib/retell-service';
 import { PDFDocument } from '@/lib/types';
-import { BookOpen, Settings, AlertTriangle } from 'lucide-react';
+import { BookOpen, Settings, AlertTriangle, CloudCog } from 'lucide-react';
 
 export default function Home() {
   // State
@@ -20,10 +20,14 @@ export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<React.ReactNode | null>(null);
+
+  // Transcript State
+  const [transcript, setTranscript] = useState<{ role: 'agent' | 'user', text: string } | null>(null);
+  const [isAgentTalking, setIsAgentTalking] = useState(false);
 
   // Configuration (In a real app, these might come from a DB or specific user inputs)
-  const [agentId, setAgentId] = useState('YOUR_RETELL_AGENT_ID');
+  const [agentId, setAgentId] = useState<any>(process.env.NEXT_PUBLIC_RETELL_AGENT_ID);
   const [showConfig, setShowConfig] = useState(false);
 
   // Service Ref
@@ -39,6 +43,15 @@ export default function Home() {
     retellService.current.onPageChange((page) => {
       console.log('AI requested page change to:', page);
       setCurrentPage(page);
+    });
+
+    retellService.current.onTranscript((role, text) => {
+      setTranscript({ role, text });
+      // Agent talking state is now handled by onAudioStateChange for better accuracy
+    });
+
+    retellService.current.onAudioStateChange((isTalking) => {
+      setIsAgentTalking(isTalking);
     });
 
     return () => {
@@ -83,9 +96,23 @@ export default function Home() {
     try {
       await retellService.current.startCall();
       setIsSessionActive(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to start session:', err);
-      setError('Failed to connect to AI Instructor. Please check your Agent ID and try again.');
+
+      const errorMessage = err instanceof Error ? err.message : String(err);
+
+      if (errorMessage.includes('Microphone access requires HTTPS') || errorMessage.includes('Microphone access is not supported')) {
+        setError(
+          <div className="flex flex-col gap-1">
+            <span>{errorMessage}</span>
+            <span className="text-sm font-normal opacity-90">
+              Try opening: <a href="http://localhost:3000" className="underline font-bold hover:text-primary">http://localhost:3000</a>
+            </span>
+          </div>
+        );
+      } else {
+        setError('Failed to connect to AI Instructor. (' + errorMessage + ')');
+      }
     } finally {
       setIsConnecting(false);
     }
@@ -95,6 +122,7 @@ export default function Home() {
     if (!retellService.current) return;
     await retellService.current.stopCall();
     setIsSessionActive(false);
+    setIsAgentTalking(false);
   };
 
   const handleManualPageChange = (page: number) => {
@@ -111,9 +139,9 @@ export default function Home() {
 
         {/* Error Banner */}
         {error && (
-          <div className="mb-8 p-4 rounded-xl bg-error/10 border border-error/20 flex items-center gap-3 text-error animate-slide-up">
-            <AlertTriangle className="w-5 h-5 flex-shrink-0" />
-            <span className="font-medium">{error}</span>
+          <div className="mb-8 p-4 rounded-xl bg-error/10 border border-error/20 flex items-start gap-3 text-error animate-slide-up">
+            <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <div className="font-medium text-sm md:text-base">{error}</div>
           </div>
         )}
 
@@ -124,7 +152,7 @@ export default function Home() {
             <div className="lg:col-span-8 flex flex-col gap-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-2xl font-bold text-white">{pdfDocument.fileName}</h2>
+                  <h2 className="text-2xl font-bold text-text-primary">{pdfDocument.fileName}</h2>
                   <p className="text-text-muted text-sm">
                     {pdfDocument.numPages} Slides • {isSessionActive ? 'Session in Progress' : 'Ready to Start'}
                   </p>
@@ -132,7 +160,7 @@ export default function Home() {
 
                 <button
                   onClick={() => setFile(null)}
-                  className="px-4 py-2 text-sm font-medium text-text-muted hover:text-white transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
                 >
                   Change File
                 </button>
@@ -147,12 +175,12 @@ export default function Home() {
 
             {/* Sidebar (Context & Controls) */}
             <div className="lg:col-span-4 flex flex-col gap-6">
-              {/* Agent Configuration (Temporary for Demo) */}
-              <div className="p-6 rounded-2xl bg-surface border border-border">
+              {/* Agent Configuration */}
+              <div className="p-6 rounded-2xl bg-surface border border-border shadow-sm">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold text-lg flex items-center gap-2">
                     <Settings className="w-5 h-5 text-primary" />
-                    <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-white/70">
+                    <span className="text-text-primary">
                       Configuration
                     </span>
                   </h3>
@@ -184,37 +212,54 @@ export default function Home() {
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-sm text-text-secondary">
-                    <span className="w-2 h-2 rounded-full bg-success/50" />
+                    <span className={`w-2 h-2 rounded-full ${isSessionActive ? 'bg-success animate-pulse' : 'bg-text-muted/50'}`} />
                     <span className="font-mono text-xs opacity-50 truncate">{agentId}</span>
                   </div>
                 )}
               </div>
 
-              {/* Course Context Card */}
-              <div className="flex-1 p-6 rounded-2xl bg-gradient-to-b from-surface to-surface-elevated border border-border relative overflow-hidden group">
+              {/* Live Transcript Card */}
+              <div className="flex-1 p-6 rounded-2xl bg-surface border border-border shadow-sm relative overflow-hidden group min-h-[300px] flex flex-col">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-colors" />
 
                 <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
                   <BookOpen className="w-5 h-5 text-accent" />
-                  Current Slide Context
+                  Live Transcript
                 </h3>
 
-                <div className="space-y-4 relative z-10">
-                  <div className="p-4 rounded-xl bg-background/50 border border-white/5 backdrop-blur-sm">
-                    <span className="text-xs font-medium text-primary mb-1 block">Slide {currentPage}</span>
-                    <p className="text-sm text-text-secondary line-clamp-6 leading-relaxed">
-                      {pdfDocument.pages[currentPage - 1]?.text || 'No text content available for this slide.'}
-                    </p>
-                  </div>
-
-                  {currentPage < pdfDocument.numPages && (
-                    <div className="p-4 rounded-xl bg-surface-elevated/50 border border-white/5/50 border-dashed">
-                      <span className="text-xs font-medium text-text-muted mb-1 block">Coming Up Next</span>
-                      <p className="text-xs text-text-muted line-clamp-2">
-                        {pdfDocument.pages[currentPage]?.text.substring(0, 100)}...
+                <div className="flex-1 relative z-10 font-medium">
+                  {transcript ? (
+                    <div className="animate-fade-in space-y-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full ${transcript.role === 'agent' ? 'bg-primary/10 text-primary' : 'bg-gray-100 text-gray-600'}`}>
+                          {transcript.role === 'agent' ? 'Prof. Alex' : 'You'}
+                        </span>
+                        {isAgentTalking && (
+                          <span className="flex gap-1">
+                            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce"></span>
+                            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce delay-100"></span>
+                            <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce delay-200"></span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-lg text-text-primary leading-relaxed">
+                        "{transcript.text}"
                       </p>
                     </div>
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-text-muted p-4">
+                      <p className="mb-2">Start a session to talk with Prof. Alex</p>
+                      <p className="text-xs opacity-75">I'll explain the slides and answer your questions here.</p>
+                    </div>
                   )}
+                </div>
+
+                {/* Current Slide Context (Mini) */}
+                <div className="mt-6 pt-4 border-t border-border">
+                  <p className="text-xs text-text-muted mb-1">Current Slide Content</p>
+                  <p className="text-xs text-text-secondary line-clamp-2 italic">
+                    {pdfDocument.pages[currentPage - 1]?.text.substring(0, 100) || 'No text content available.'}...
+                  </p>
                 </div>
               </div>
             </div>
@@ -223,11 +268,10 @@ export default function Home() {
           /* View: Upload Mode */
           <div className="flex flex-col items-center justify-center min-h-[60vh] gap-12 animate-fade-in">
             <div className="text-center space-y-6 max-w-2xl">
-              <h1 className="text-5xl md:text-6xl font-bold tracking-tight">
-                <span className="bg-clip-text text-transparent bg-gradient-to-r from-white via-white to-white/50">
+              <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-text-primary">
+                <span className="block">
                   Transform Any PDF into an
                 </span>
-                <br />
                 <span className="gradient-text">Interactive AI Course</span>
               </h1>
               <p className="text-lg text-text-secondary leading-relaxed max-w-xl mx-auto">
@@ -247,9 +291,9 @@ export default function Home() {
                 { title: 'Interactive Voice', desc: 'Real-time conversation with Retell AI' },
                 { title: 'Auto-Navigation', desc: 'AI controls the slides as it teaches' }
               ].map((feature, i) => (
-                <div key={i} className="p-6 rounded-xl bg-surface border border-white/5 hover:border-white/10 transition-colors">
-                  <h3 className="font-semibold text-white mb-2">{feature.title}</h3>
-                  <p className="text-sm text-text-muted">{feature.desc}</p>
+                <div key={i} className="p-6 rounded-xl bg-surface border border-border hover:border-primary/20 hover:shadow-lg transition-all">
+                  <h3 className="font-semibold text-text-primary mb-2">{feature.title}</h3>
+                  <p className="text-sm text-text-secondary">{feature.desc}</p>
                 </div>
               ))}
             </div>
@@ -259,16 +303,17 @@ export default function Home() {
 
       {/* Persistent Controls when active */}
       {file && pdfDocument && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 animate-slide-up">
-          <CourseControls
-            isActive={isSessionActive}
-            isConnecting={isConnecting}
-            onStart={startSession}
-            onStop={stopSession}
-            currentPage={currentPage}
-            totalPages={pdfDocument.numPages}
-          />
-        </div>
+        <CourseControls
+          isActive={isSessionActive}
+          isConnecting={isConnecting}
+          onStart={startSession}
+          onStop={stopSession}
+          currentPage={currentPage}
+          totalPages={pdfDocument.numPages}
+        />
+        // <div className="fixed bottom-0 left-0 right-0 z-[100] animate-none">
+        //   <span>jhdgb</span>
+        // </div>
       )}
     </div>
   );

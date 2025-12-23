@@ -3,42 +3,42 @@
 @tailwind utilities;
 
 :root {
-  /* Color Palette - Premium Gray & Orange Theme */
-  --background: #111827; /* Gray-900 */
-  --surface: #1f2937;    /* Gray-800 */
-  --surface-elevated: #374151; /* Gray-700 */
-  --surface-hover: #4b5563;    /* Gray-600 */
+  /* Color Palette - Modern Light Theme with Blue/Purple */
+  --background: #f8fafc; /* Slate-50 */
+  --surface: #ffffff;    /* White */
+  --surface-elevated: #f1f5f9; /* Slate-100 */
+  --surface-hover: #e2e8f0;    /* Slate-200 */
   
-  --primary: #f97316;       /* Orange-500 */
-  --primary-hover: #ea580c; /* Orange-600 */
-  --primary-light: #fb923c; /* Orange-400 */
+  --primary: #6366f1;       /* Indigo-500 */
+  --primary-hover: #4f46e5; /* Indigo-600 */
+  --primary-light: #818cf8; /* Indigo-400 */
   
-  --accent: #f59e0b;        /* Amber-500 */
-  --accent-hover: #d97706;  /* Amber-600 */
+  --accent: #8b5cf6;        /* Violet-500 */
+  --accent-hover: #7c3aed;  /* Violet-600 */
   
   --success: #10b981;
   --warning: #f59e0b;
   --error: #ef4444;
   
-  --text-primary: #f9fafb;   /* Gray-50 */
-  --text-secondary: #d1d5db; /* Gray-300 */
-  --text-muted: #9ca3af;     /* Gray-400 */
+  --text-primary: #0f172a;   /* Slate-900 */
+  --text-secondary: #475569; /* Slate-600 */
+  --text-muted: #94a3b8;     /* Slate-400 */
   
-  --border: #374151;         /* Gray-700 */
-  --border-hover: #4b5563;   /* Gray-600 */
+  --border: #e2e8f0;         /* Slate-200 */
+  --border-hover: #cbd5e1;   /* Slate-300 */
   
-  /* Gradients - Rich & Smooth */
-  --gradient-primary: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-  --gradient-accent: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  --gradient-surface: linear-gradient(180deg, #1f2937 0%, #111827 100%);
-  --gradient-glow: radial-gradient(circle at center, rgba(249, 115, 22, 0.15) 0%, transparent 70%);
+  /* Gradients - Modern & Vibrant */
+  --gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --gradient-accent: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%);
+  --gradient-surface: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  --gradient-glow: radial-gradient(circle at center, rgba(99, 102, 241, 0.1) 0%, transparent 70%);
   
-  /* Shadows - Deep & Soft */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
-  --shadow-glow: 0 0 25px rgba(249, 115, 22, 0.4); /* Orange Glow */
+  /* Shadows - Soft & Modern */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-glow: 0 0 25px rgba(99, 102, 241, 0.3); /* Indigo Glow */
   
   /* Spacing */
   --spacing-xs: 0.5rem;
@@ -116,10 +116,10 @@ h4 { font-size: clamp(1.125rem, 2.5vw, 1.5rem); }
 /* Utility Classes */
 @layer utilities {
   .glass-effect {
-    background: rgba(31, 41, 55, 0.7); /* Gray-800 with opacity */
+    background: rgba(255, 255, 255, 0.8); /* White with opacity */
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.1);
   }
   
   .gradient-text {

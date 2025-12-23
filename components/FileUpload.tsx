@@ -80,7 +80,7 @@ export default function FileUpload({ onFileSelect, isProcessing = false }: FileU
                     </div>
 
                     <div className="space-y-2">
-                        <h3 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/70">
+                        <h3 className="text-xl font-bold text-text-primary">
                             {isProcessing ? 'Processing Course Material...' : 'Upload Course PDF'}
                         </h3>
                         <p className="text-text-secondary text-sm max-w-xs mx-auto">
@@ -89,7 +89,7 @@ export default function FileUpload({ onFileSelect, isProcessing = false }: FileU
                     </div>
 
                     {!isProcessing && (
-                        <div className="flex items-center gap-2 text-xs text-text-muted mt-2 px-3 py-1 rounded-full bg-surface-elevated/50 border border-white/5">
+                        <div className="flex items-center gap-2 text-xs text-text-muted mt-2 px-3 py-1 rounded-full bg-surface-elevated/50 border border-border">
                             <FileText className="w-3 h-3" />
                             <span>PDF Documents only</span>
                         </div>
