@@ -10,52 +10,68 @@ if (!global.DOMMatrix) {
 }
 
 export async function parsePdfAction(formData: FormData): Promise<PDFDocument> {
-    const file = formData.get('file') as File;
+    try {
+        const file = formData.get('file') as File;
 
-    if (!file) {
-        throw new Error('No file provided');
+        if (!file) {
+            throw new Error('No file provided');
+        }
+
+        // Import pdf-parse dynamically
+        const pdfParseModule = await import('pdf-parse');
+        // Handle both default export and named export patterns
+        // @ts-ignore - Handle various export types
+        const PDFParse = pdfParseModule.default?.PDFParse || pdfParseModule.default || pdfParseModule.PDFParse;
+
+        if (!PDFParse) {
+            console.error('Failed to import PDFParse class. Exports:', Object.keys(pdfParseModule));
+            throw new Error('Failed to load PDF parser library');
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+        const uint8Array = new Uint8Array(arrayBuffer);
+
+        // Configure worker
+        const path = await import('path');
+        let workerPath = path.resolve('node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs').replace(/\\/g, '/');
+
+        // Ensure path logic works for different environments
+        if (!workerPath.startsWith('/') && !workerPath.match(/^[a-zA-Z]:/)) {
+            workerPath = '/' + workerPath;
+        }
+
+        const workerUrl = `file://${workerPath}`;
+
+        // @ts-ignore - setWorker is a static method
+        if (typeof PDFParse.setWorker === 'function') {
+            PDFParse.setWorker(workerUrl);
+        }
+
+        const parser = new PDFParse({
+            data: uint8Array
+        });
+
+        const textResult = await parser.getText();
+        const infoResult = await parser.getInfo();
+
+        // Convert and sanitize
+        const pages: PDFPage[] = (textResult.pages || []).map((page: any) => ({
+            pageNumber: Number(page.num) || 0,
+            text: String(page.text || ''),
+            width: 0,
+            height: 0
+        }));
+
+        const doc: PDFDocument = {
+            numPages: Number(textResult.total || infoResult.total || pages.length),
+            pages: pages,
+            fileName: String(file.name || 'document.pdf')
+        };
+
+        return JSON.parse(JSON.stringify(doc)); // Ensure strictly serializable
+    } catch (error: any) {
+        console.error('SERVER ACTION ERROR:', error);
+        throw new Error(`Failed to parse PDF: ${error.message}`);
     }
-
-    // Dynamic import for ES module pdf-parse
-    const { PDFParse } = await import('pdf-parse');
-
-    const arrayBuffer = await file.arrayBuffer();
-    // pdf-parse v2 requires Uint8Array, not Buffer
-    const uint8Array = new Uint8Array(arrayBuffer);
-
-    // Configure worker for server-side usage
-    // Using absolute file:// URL to help Next.js/Turbopack find the worker file on Windows
-    const path = await import('path');
-    let workerPath = path.resolve('node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs').replace(/\\/g, '/');
-    if (!workerPath.startsWith('/')) workerPath = '/' + workerPath;
-    const workerUrl = `file://${workerPath}`;
-
-    // @ts-ignore - setWorker is a static method in PDFParse v2
-    PDFParse.setWorker(workerUrl);
-
-    // Create parser instance with options object
-    const parser = new PDFParse({
-        data: uint8Array
-    });
-
-    // Get text content with page-by-page breakdown
-    const textResult = await parser.getText();
-
-    // Get document info for metadata
-    const infoResult = await parser.getInfo();
-
-    // Convert PageTextResult array to our PDFPage format
-    const pages: PDFPage[] = textResult.pages.map((page) => ({
-        pageNumber: page.num,
-        text: page.text,
-        width: 0, // pdf-parse v2 doesn't provide dimensions in getText, setting 0 is acceptable for AI context
-        height: 0
-    }));
-
-    return {
-        numPages: textResult.total || infoResult.total,
-        pages: pages,
-        fileName: file.name
-    };
 }
 
