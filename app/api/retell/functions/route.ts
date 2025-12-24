@@ -9,46 +9,74 @@ import { NextRequest, NextResponse } from 'next/server';
  * The response tells Retell AI what to say back to the student.
  */
 
-interface FunctionCallRequest {
-    call_id: string;
+interface FunctionCallPayload {
     function_name: string;
     arguments: {
         page_number?: number;
         [key: string]: unknown;
     };
-    call_context?: {
-        current_page?: number;
-        total_pages?: number;
-        [key: string]: unknown;
-    };
+    call_id?: string;
 }
-
-interface FunctionCallResponse {
-    result: string;
-    error?: string;
-}
+let currentSlide = 1;
 
 export async function POST(request: NextRequest) {
     try {
-        const body: FunctionCallRequest = await request.json();
+        const rawBody: any = await request.json();
+        console.log('Retell Webhook Raw Body:', rawBody);
 
-        console.log('Retell Function Call Received:', {
-            function: body.function_name,
-            arguments: body.arguments,
-            call_id: body.call_id
-        });
+        let functionName: string | undefined;
+        let argumentsObj: any = {};
+        let callId: string | undefined;
+
+        // Handle standard Retell tool_call structure
+        if (rawBody.tool_call) {
+            functionName = rawBody.tool_call.name;
+            callId = rawBody.tool_call.call_id;
+
+            // Retell sometimes expects arguments as a JSON string, sometimes an object
+            const rawArgs = rawBody.tool_call.arguments;
+            if (typeof rawArgs === 'string') {
+                try {
+                    argumentsObj = JSON.parse(rawArgs);
+                } catch (e) {
+                    console.error('Error parsing arguments string:', e);
+                }
+            } else {
+                argumentsObj = rawArgs || {};
+            }
+        }
+        // Handle flat structure (legacy or custom)
+        else {
+            functionName = rawBody.name;
+            callId = rawBody.call.call_id;
+            argumentsObj = rawBody.args || {};
+        }
+
+        console.log('Parsed Function Call:', { functionName, argumentsObj, callId });
+
+        if (!functionName) {
+            return NextResponse.json({
+                error: 'Missing function name in request'
+            }, { status: 400 });
+        }
+
+        const normalizedPayload: any = {
+            function_name: functionName,
+            arguments: argumentsObj,
+            call_id: callId
+        };
 
         // Handle different function calls
-        switch (body.function_name) {
+        switch (functionName) {
             case 'change_slide':
-                return handleChangeSlide(body);
+                return handleChangeSlide(normalizedPayload);
 
             case 'get_slide_content':
-                return handleGetSlideContent(body);
+                return handleGetSlideContent(normalizedPayload);
 
             default:
                 return NextResponse.json({
-                    error: `Unknown function: ${body.function_name}`
+                    error: `Unknown function: ${functionName}`
                 }, { status: 400 });
         }
     } catch (error) {
@@ -66,8 +94,9 @@ export async function POST(request: NextRequest) {
  * The actual slide change happens on the client side via WebSocket/SSE,
  * but we return a confirmation message for the AI to speak.
  */
-function handleChangeSlide(body: FunctionCallRequest): NextResponse<FunctionCallResponse> {
+function handleChangeSlide(body: any): NextResponse<any> {
     const pageNumber = body.arguments.page_number;
+    currentSlide = pageNumber;
 
     // Validate page number
     if (!pageNumber || typeof pageNumber !== 'number' || pageNumber < 1) {
@@ -86,7 +115,8 @@ function handleChangeSlide(body: FunctionCallRequest): NextResponse<FunctionCall
     // Return success message
     // The AI will speak this response to the student
     return NextResponse.json({
-        result: `Perfect! We're now on slide ${pageNumber}. Let me explain what we see here.`
+        result: `Perfect! We're now on slide ${pageNumber}. Let me explain what we see here.`,
+        page_number: pageNumber
     });
 }
 
@@ -95,7 +125,7 @@ function handleChangeSlide(body: FunctionCallRequest): NextResponse<FunctionCall
  * 
  * This allows the AI to retrieve content for a specific slide if needed.
  */
-function handleGetSlideContent(body: FunctionCallRequest): NextResponse<FunctionCallResponse> {
+function handleGetSlideContent(body: any): NextResponse<any> {
     const pageNumber = body.arguments.page_number;
 
     if (!pageNumber || typeof pageNumber !== 'number' || pageNumber < 1) {
@@ -111,7 +141,8 @@ function handleGetSlideContent(body: FunctionCallRequest): NextResponse<Function
 
     // For now, return a placeholder
     return NextResponse.json({
-        result: `Here's the content for slide ${pageNumber}.`
+        result: `Here's the content for slide ${pageNumber}.`,
+        page_number: pageNumber
     });
 }
 
@@ -120,9 +151,7 @@ function handleGetSlideContent(body: FunctionCallRequest): NextResponse<Function
  */
 export async function GET() {
     return NextResponse.json({
-        message: 'Retell AI Function Webhook Endpoint',
-        status: 'active',
-        supported_functions: ['change_slide', 'get_slide_content'],
-        usage: 'POST function call data to this endpoint'
+        result: `Perfect! We're now on slide ${currentSlide}. Let me explain what we see here.`,
+        page_number: currentSlide
     });
 }

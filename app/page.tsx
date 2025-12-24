@@ -10,7 +10,7 @@ const PDFViewer = dynamic(() => import('@/components/PDFViewer'), { ssr: false }
 import { parsePdfAction } from '@/app/actions/pdf-parser';
 import { RetellService } from '@/lib/retell-service';
 import { PDFDocument } from '@/lib/types';
-import { BookOpen, Settings, AlertTriangle } from 'lucide-react';
+import { BookOpen, Settings, AlertTriangle, CloudCog } from 'lucide-react';
 
 export default function Home() {
   // State
@@ -72,6 +72,7 @@ export default function Home() {
       formData.append('file', selectedFile);
 
       const doc = await parsePdfAction(formData);
+      console.log('PDF Document:', doc);
       setPdfDocument(doc);
 
       // 3. Initialize Service with Doc
@@ -86,6 +87,18 @@ export default function Home() {
       setIsProcessing(false);
     }
   };
+
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      const res = await fetch("/api/retell/functions");
+      const data = await res.json();
+      console.log('AI requested page change to:', data.page_number);
+      retellService.current?.goToPage(data.page_number);
+      setCurrentPage(data.page_number);
+    }, 1000); // every 1 second
+
+    return () => clearInterval(interval);
+  }, []);
 
   // Session Controls
   const startSession = async () => {

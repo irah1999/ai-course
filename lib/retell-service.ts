@@ -56,10 +56,41 @@ export class RetellService {
             console.error('Retell error:', error);
         });
 
+        this.client.on('metadata', (metadata) => {
+            console.log('Metadata event:', metadata);
+        });
+
         // Listen for function calls from the AI
         this.client.on('update', (update) => {
+            // Force log this as a string to ensure we see the structure even if the browser collapses the object
+            console.log('FULL UPDATE OBJECT:', update);
+
+            // 1. Standard functionCall property
             if (update.functionCall) {
+                console.log('Function call received:', update.functionCall);
                 this.handleFunctionCall(update.functionCall);
+            }
+            // 2. Newer tool_call property (often found in 'update' events for tool calls)
+            else if (update.tool_call) {
+                console.log('Tool call received:', update.tool_call);
+                // Retell SDK sometimes provides it as a flat object or nested
+                this.handleFunctionCall({
+                    id: update.tool_call.call_id || update.call_id || 'unknown_id',
+                    name: update.tool_call.name,
+                    arguments: update.tool_call.arguments
+                });
+            }
+            // 3. Fallback: Check if it's a direct match to our expected custom events (some SDK versions do this)
+            // or if tool_call is nested in a 'call' object for very new alpha versions
+            else if (update.call && update.call.tool_calls) {
+                // Handle potential array of tool calls
+                update.call.tool_calls.forEach((tool: any) => {
+                    this.handleFunctionCall({
+                        id: tool.id,
+                        name: tool.function.name,
+                        arguments: tool.function.arguments
+                    });
+                });
             }
         });
 
@@ -76,12 +107,27 @@ export class RetellService {
      * Handle function calls from Retell AI
      */
     private handleFunctionCall(functionCall: RetellFunctionCall): void {
+        console.log('Function call received in client:', functionCall);
         const { name, arguments: args } = functionCall;
+
+        // Parse arguments if they are a string (which they often are from Retell SDK)
+        let parsedArgs: any = args;
+        if (typeof args === 'string') {
+            try {
+                parsedArgs = JSON.parse(args);
+                console.log('Parsed function arguments:', parsedArgs);
+            } catch (e) {
+                console.error('Failed to parse function arguments:', e);
+            }
+        }
 
         switch (name) {
             case 'change_slide':
-                if (args.page_number) {
-                    this.changePage(args.page_number);
+                if (parsedArgs && parsedArgs.page_number) {
+                    console.log('Triggering page change to', parsedArgs.page_number);
+                    this.changePage(parsedArgs.page_number);
+                } else {
+                    console.warn('change_slide called without valid page_number:', parsedArgs);
                 }
                 break;
 
